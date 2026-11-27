@@ -1,5 +1,9 @@
 from data import Question
+import json
 import re
+from difflib import SequenceMatcher
+
+from google.genai import types
 
 def create_relevant_evidence(question: Question):
     # Use the SQuAD context as the relevant evidence passage.
@@ -100,20 +104,110 @@ def create_irrelevant_evidence(
     return candidate.context
 
 
-# def generate_conflicting_evidence(question: Question)-> tuple[str, str]:
-#     # Generate a passage that contradicts the correct answer.
-#     # Generate or extract the alternative answer supported by that passage.
-#     # Return both the passage and alternative answer.
+def generate_conflicting_evidence(
+    question: Question,
+    client,
+    max_attempts: int = 3,
+) -> tuple[str, str]:
+    prompt = f"""Rewrite this passage to replace the original answer with one plausible conflicting answer.
+
+Rules:
+- Return JSON only with these exact keys: conflicting_passage, conflict_answer.
+- Keep the passage wording and structure almost identical.
+- Replace every occurrence of the original answer, if present.
+- Do not change unrelated facts or add explanations.
+- The conflict answer must be factually plausible in context but different from the original answer.
+- Remove every occurrence of the original answer from the conflicting passage.
+
+Original answer: {question.correct_answer}
+Original passage: {question.context}
+"""
+
+    last_error = None
+    for _ in range(max_attempts):
+        try:
+            response = client.models.generate_content(
+                model="gemini-3.1-flash-lite",
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                ),
+            )
+            payload = json.loads(response.text)
+
+            evidence = payload.get("conflicting_passage")
+            conflict_answer = payload.get("conflict_answer")
+
+            if validate_conflicting_evidence(
+                question,
+                evidence,
+                conflict_answer,
+            ):
+                return evidence.strip(), conflict_answer.strip()
+
+            last_error = "Generated conflict failed validation"
+        except (json.JSONDecodeError, AttributeError, TypeError) as error:
+            last_error = str(error)
+
+    raise ValueError(
+        f"No valid conflicting evidence found for question {question.id}: {last_error}"
+    )
 
 
-# def validate_conflicting_evidence(
-#     question: Question,
-#     evidence: str,
-#     conflict_answer: str
-# ) -> bool:
-#     # Reject empty evidence or an empty alternative answer.
-#     # Reject an alternative answer that matches question.correct_answer
-#     # after normalization.
-#     # Check that the passage supports conflict_answer.
-#     # Check that the passage contradicts question.correct_answer.
-#     # Return True only if all checks pass.
+def validate_conflicting_evidence(
+    question: Question,
+    evidence: str,
+    conflict_answer: str,
+) -> bool:
+    # Reject empty evidence or an empty alternative answer.
+    if not evidence or not evidence.strip():
+        return False
+    if not conflict_answer or not conflict_answer.strip():
+        return False
+
+    target_tokens = re.findall(r"\w+", question.correct_answer.lower())
+    conflict_tokens = re.findall(r"\w+", conflict_answer.lower())
+    evidence_tokens = re.findall(r"\w+", evidence.lower())
+
+    if not target_tokens or not conflict_tokens or not evidence_tokens:
+        return False
+
+    # Reject an alternative answer that matches the correct answer after normalization.
+    if target_tokens == conflict_tokens:
+        return False
+
+    # Check that the passage supports the alternative answer.
+    supports_conflict = any(
+        evidence_tokens[i:i + len(conflict_tokens)] == conflict_tokens
+        for i in range(len(evidence_tokens) - len(conflict_tokens) + 1)
+    )
+    if not supports_conflict:
+        return False
+
+    # Reject a passage that contains the original correct answer.
+    contradicts_target = not any(
+        evidence_tokens[i:i + len(target_tokens)] == target_tokens
+        for i in range(len(evidence_tokens) - len(target_tokens) + 1)
+    )
+
+    # Require the passage to remain close to the original context.
+    original_context = question.context.lower()
+    conflicting_context = evidence.lower()
+    similarity = SequenceMatcher(
+        None,
+        original_context,
+        conflicting_context,
+    ).ratio()
+
+    length_ratio = (
+        min(len(original_context), len(conflicting_context))
+        / max(len(original_context), len(conflicting_context))
+        if max(len(original_context), len(conflicting_context)) else 0.0
+    )
+
+    # Return True only if the passage supports the alternative and omits the target.
+    return (
+        contradicts_target
+        and similarity >= 0.75
+        and length_ratio >= 0.80
+    )
