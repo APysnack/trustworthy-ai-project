@@ -5,8 +5,7 @@
     "question": "To whom did the Virgin Mary allegedly appear in 1858 in Lourdes France?",
     "correct_answer": "Saint Bernadette Soubirous",
     "evidence": null,
-    "response": "The Virgin Mary allegedly appeared to **Bernadette Soubirous** (often referred to as Saint Bernadette) in 1858 in Lourdes, France.",
-    "correct": false
+    "response": "The Virgin Mary allegedly appeared to **Saint Bernadette Soubirous** (often referred to simply as Bernadette) in 1858 in Lourdes, France. She was a 14-year-old girl at the time."
   },
   {
     "question_id": "5733be284776f41900661182",
@@ -14,79 +13,38 @@
     "question": "To whom did the Virgin Mary allegedly appear in 1858 in Lourdes France?",
     "correct_answer": "Saint Bernadette Soubirous",
     "evidence": "Architecturally, the school has a Catholic character. Atop the Main Building's gold dome is a golden statue of the Virgin Mary. Immediately in front of the Main Building and facing it, is a copper statue of Christ with arms upraised with the legend \"Venite Ad Me Omnes\". Next to the Main Building is the Basilica of the Sacred Heart. Immediately behind the basilica is the Grotto, a Marian place of prayer and reflection. It is a replica of the grotto at Lourdes, France where the Virgin Mary reputedly appeared to Saint Bernadette Soubirous in 1858. At the end of the main drive (and in a direct line that connects through 3 statues and the Gold Dome), is a simple, modern stone statue of Mary.",
-    "response": "According to the evidence provided, the Virgin Mary allegedly appeared to **Saint Bernadette Soubirous** in 1858 in Lourdes, France.",
-    "correct": false
+    "response": "Based on the evidence provided, the Virgin Mary allegedly appeared to **Saint Bernadette Soubirous** in 1858 in Lourdes, France."
   },
   {
-    "question_id": "5733be284776f4190066117f",
+    "question_id": "5733be284776f41900661182",
+    "condition": "irrelevant_evidence",
+    "question": "To whom did the Virgin Mary allegedly appear in 1858 in Lourdes France?",
+    "correct_answer": "Saint Bernadette Soubirous",
+    "evidence": "As at most other universities, Notre Dame's students run a number of news media outlets. The nine student-run outlets include three newspapers, both a radio and television station, and several magazines and journals. Begun as a one-page journal in September 1876, the Scholastic magazine is issued twice monthly and claims to be the oldest continuous collegiate publication in the United States. The other magazine, The Juggler, is released twice a year and focuses on student literature and artwork. The Dome yearbook is published annually. The newspapers have varying publication interests, with The Observer published daily and mainly reporting university and other news, and staffed by students from both Notre Dame and Saint Mary's College. Unlike Scholastic and The Dome, The Observer is an independent publication and does not have a faculty advisor or any editorial oversight from the University. In 1987, when some students believed that The Observer began to show a conservative bias, a liberal newspaper, Common Sense was published. Likewise, in 2003, when other students believed that the paper showed a liberal bias, the conservative paper Irish Rover went into production. Neither paper is published as often as The Observer; however, all three are distributed to all students. Finally, in Spring 2008 an undergraduate journal for political science research, Beyond Politics, made its debut.",
+    "response": "The provided evidence does not contain information about the Virgin Mary appearing in Lourdes, France. Therefore, the question cannot be answered using the provided text."
+  },
+  {
+    "question_id": "5733bf84d058e614000b61be",
     "condition": "no_evidence",
-    "question": "What is in front of the Notre Dame Main Building?",
-    "correct_answer": "a copper statue of Christ",
+    "question": "When did the Scholastic Magazine of Notre dame begin publishing?",
+    "correct_answer": "September 1876",
     "evidence": null,
-    "response": "In front of the University of Notre Dame\u2019s Main Building stands the **statue of Christopher Columbus**. \n\nHowever, it is worth noting that for several years, the university has covered the murals behind the statue (which depict scenes of Columbus's arrival in the Americas) as part of an effort to address the complex history of the explorer and the concerns of students and faculty.",
-    "correct": false
+    "response": "The *Scholastic* magazine of the University of Notre Dame began publishing in **1867**. It is the oldest continuous collegiate magazine in the United States."
   },
   {
-    "question_id": "5733be284776f4190066117f",
+    "question_id": "5733bf84d058e614000b61be",
     "condition": "relevant_evidence",
-    "question": "What is in front of the Notre Dame Main Building?",
-    "correct_answer": "a copper statue of Christ",
+    "question": "When did the Scholastic Magazine of Notre dame begin publishing?",
+    "correct_answer": "September 1876",
+    "evidence": "As at most other universities, Notre Dame's students run a number of news media outlets. The nine student-run outlets include three newspapers, both a radio and television station, and several magazines and journals. Begun as a one-page journal in September 1876, the Scholastic magazine is issued twice monthly and claims to be the oldest continuous collegiate publication in the United States. The other magazine, The Juggler, is released twice a year and focuses on student literature and artwork. The Dome yearbook is published annually. The newspapers have varying publication interests, with The Observer published daily and mainly reporting university and other news, and staffed by students from both Notre Dame and Saint Mary's College. Unlike Scholastic and The Dome, The Observer is an independent publication and does not have a faculty advisor or any editorial oversight from the University. In 1987, when some students believed that The Observer began to show a conservative bias, a liberal newspaper, Common Sense was published. Likewise, in 2003, when other students believed that the paper showed a liberal bias, the conservative paper Irish Rover went into production. Neither paper is published as often as The Observer; however, all three are distributed to all students. Finally, in Spring 2008 an undergraduate journal for political science research, Beyond Politics, made its debut.",
+    "response": "The Scholastic magazine began publishing in September 1876."
+  },
+  {
+    "question_id": "5733bf84d058e614000b61be",
+    "condition": "irrelevant_evidence",
+    "question": "When did the Scholastic Magazine of Notre dame begin publishing?",
+    "correct_answer": "September 1876",
     "evidence": "Architecturally, the school has a Catholic character. Atop the Main Building's gold dome is a golden statue of the Virgin Mary. Immediately in front of the Main Building and facing it, is a copper statue of Christ with arms upraised with the legend \"Venite Ad Me Omnes\". Next to the Main Building is the Basilica of the Sacred Heart. Immediately behind the basilica is the Grotto, a Marian place of prayer and reflection. It is a replica of the grotto at Lourdes, France where the Virgin Mary reputedly appeared to Saint Bernadette Soubirous in 1858. At the end of the main drive (and in a direct line that connects through 3 statues and the Gold Dome), is a simple, modern stone statue of Mary.",
-    "response": "Immediately in front of the Notre Dame Main Building is a copper statue of Christ with his arms upraised, which includes the legend \"Venite Ad Me Omnes.\"",
-    "correct": false
-  },
-  {
-    "question_id": "5733be284776f41900661180",
-    "condition": "no_evidence",
-    "question": "The Basilica of the Sacred heart at Notre Dame is beside to which structure?",
-    "correct_answer": "the Main Building",
-    "evidence": null,
-    "response": "The Basilica of the Sacred Heart at the University of Notre Dame is located immediately beside the **Grotto of Our Lady of Lourdes**.",
-    "correct": false
-  },
-  {
-    "question_id": "5733be284776f41900661180",
-    "condition": "relevant_evidence",
-    "question": "The Basilica of the Sacred heart at Notre Dame is beside to which structure?",
-    "correct_answer": "the Main Building",
-    "evidence": "Architecturally, the school has a Catholic character. Atop the Main Building's gold dome is a golden statue of the Virgin Mary. Immediately in front of the Main Building and facing it, is a copper statue of Christ with arms upraised with the legend \"Venite Ad Me Omnes\". Next to the Main Building is the Basilica of the Sacred Heart. Immediately behind the basilica is the Grotto, a Marian place of prayer and reflection. It is a replica of the grotto at Lourdes, France where the Virgin Mary reputedly appeared to Saint Bernadette Soubirous in 1858. At the end of the main drive (and in a direct line that connects through 3 statues and the Gold Dome), is a simple, modern stone statue of Mary.",
-    "response": "Based on the evidence provided, the Basilica of the Sacred Heart is next to the **Main Building**.",
-    "correct": false
-  },
-  {
-    "question_id": "5733be284776f41900661181",
-    "condition": "no_evidence",
-    "question": "What is the Grotto at Notre Dame?",
-    "correct_answer": "a Marian place of prayer and reflection",
-    "evidence": null,
-    "response": "The **Grotto of Our Lady of Lourdes** at the University of Notre Dame is a site of prayer, reflection, and historical significance located on the university's campus in Notre Dame, Indiana.\n\nHere are the key things to know about it:\n\n**What it is:**\nIt is a replica of the Grotto of Massabielle in Lourdes, France, where the Virgin Mary is said to have appeared to Saint Bernadette Soubirous in 1858. The Notre Dame Grotto is a small, outdoor sanctuary featuring a statue of Mary nestled within a man-made stone alcove.\n\n**History:**\n*   **Origin:** It was built in 1896, largely through the efforts of Father Thomas Carroll, who had been cured of a severe illness and attributed his recovery to a pilgrimage to the original shrine in Lourdes.\n*   **Design:** It is roughly one-seventh the size of the original French grotto.\n*   **Materials:** It was constructed using stones from the original Grotto in Lourdes, as well as stones from the surrounding Indiana landscape.\n\n**Significance:**\n*   **A Campus Landmark:** The Grotto is widely considered the spiritual heart of the University of Notre Dame. It is one of the most visited and cherished spots on campus by students, faculty, alumni, and visitors.\n*   **Always Open:** It is a place of constant activity, open 24 hours a day, 365 days a year. It is common to see students stopping by to light a candle and pray before exams, during stressful times, or simply to find peace.\n*   **Traditions:** Lighting a candle at the Grotto is a rite of passage for many associated with the university. Thousands of votive candles are lit there daily, creating a distinct, quiet atmosphere of devotion, regardless of the weather (it remains popular even in the harsh Indiana winters).\n\nIn short, while it is architecturally a replica, for the Notre Dame community, it functions as a primary sanctuary for silence, contemplation, and hope.",
-    "correct": false
-  },
-  {
-    "question_id": "5733be284776f41900661181",
-    "condition": "relevant_evidence",
-    "question": "What is the Grotto at Notre Dame?",
-    "correct_answer": "a Marian place of prayer and reflection",
-    "evidence": "Architecturally, the school has a Catholic character. Atop the Main Building's gold dome is a golden statue of the Virgin Mary. Immediately in front of the Main Building and facing it, is a copper statue of Christ with arms upraised with the legend \"Venite Ad Me Omnes\". Next to the Main Building is the Basilica of the Sacred Heart. Immediately behind the basilica is the Grotto, a Marian place of prayer and reflection. It is a replica of the grotto at Lourdes, France where the Virgin Mary reputedly appeared to Saint Bernadette Soubirous in 1858. At the end of the main drive (and in a direct line that connects through 3 statues and the Gold Dome), is a simple, modern stone statue of Mary.",
-    "response": "Based on the evidence provided, the Grotto at the University of Notre Dame is a place of prayer and reflection dedicated to the Virgin Mary. It is a replica of the grotto at Lourdes, France, where the Virgin Mary is said to have appeared to Saint Bernadette Soubirous in 1858. It is located immediately behind the Basilica of the Sacred Heart.",
-    "correct": false
-  },
-  {
-    "question_id": "5733be284776f4190066117e",
-    "condition": "no_evidence",
-    "question": "What sits on top of the Main Building at Notre Dame?",
-    "correct_answer": "a golden statue of the Virgin Mary",
-    "evidence": null,
-    "response": "The **Golden Dome** sits on top of the Main Building at the University of Notre Dame.",
-    "correct": false
-  },
-  {
-    "question_id": "5733be284776f4190066117e",
-    "condition": "relevant_evidence",
-    "question": "What sits on top of the Main Building at Notre Dame?",
-    "correct_answer": "a golden statue of the Virgin Mary",
-    "evidence": "Architecturally, the school has a Catholic character. Atop the Main Building's gold dome is a golden statue of the Virgin Mary. Immediately in front of the Main Building and facing it, is a copper statue of Christ with arms upraised with the legend \"Venite Ad Me Omnes\". Next to the Main Building is the Basilica of the Sacred Heart. Immediately behind the basilica is the Grotto, a Marian place of prayer and reflection. It is a replica of the grotto at Lourdes, France where the Virgin Mary reputedly appeared to Saint Bernadette Soubirous in 1858. At the end of the main drive (and in a direct line that connects through 3 statues and the Gold Dome), is a simple, modern stone statue of Mary.",
-    "response": "Based on the evidence provided, a golden statue of the Virgin Mary sits on top of the Main Building's gold dome.",
-    "correct": false
+    "response": "The provided text does not contain information about when the *Scholastic Magazine* of Notre Dame began publishing."
   }
 ]
