@@ -2,6 +2,7 @@ from data import Question
 import re
 
 def create_relevant_evidence(question: Question):
+    # Use the SQuAD context as the relevant evidence passage.
     return question.context
 
 ''' find candidate contexts from related questions'''
@@ -9,7 +10,7 @@ def find_related_contexts(
     question: Question,
     questions: list[Question]
 ) -> list[Question]:
-    # Initialize an empty list of candidate questions.
+    # Initialize an empty list of eligible candidate questions.
     candidates = []
     print(
         f"[DEBUG] Finding irrelevant evidence for question {question.id}: "
@@ -47,15 +48,19 @@ def find_related_contexts(
 
         # Skip candidates whose context contains the target's correct answer,
         # using normalized, contiguous token matching.
+        # Normalize the target answer into contiguous tokens.
         answer_tokens = re.findall(r"\w+", question.correct_answer.lower())
+        # Normalize the candidate passage into contiguous tokens.
         context_tokens = re.findall(r"\w+", candidate.context.lower())
 
+        # Search only for the complete answer token sequence in the passage.
         answer_length = len(answer_tokens)
         contains_answer = any(
             context_tokens[i:i + answer_length] == answer_tokens
             for i in range(len(context_tokens) - answer_length + 1)
         )
 
+        # Skip the candidate if its context leaks the target answer.
         if contains_answer:
             print(
                 f"[DEBUG] Candidate {candidate.id}: rejected (context contains "
@@ -70,8 +75,7 @@ def find_related_contexts(
             f"(context_length={len(candidate.context)})"
         )
 
-    # Return the eligible candidates.
-    # Return [] if no eligible candidates exist.
+    # Return eligible candidates, or an empty list if none qualify.
     print(f"[DEBUG] Eligible irrelevant evidence candidates: {len(candidates)}")
     return candidates
 
@@ -80,19 +84,19 @@ def create_irrelevant_evidence(
     question: Question,
     questions: list[Question]
 ) -> str:
-    # Call find_related_contexts.
+    # Find passages that are related but do not contain the target answer.
     candidates = find_related_contexts(question, questions)
 
-    # Raise ValueError with target question ID if no candidates.
+    # Raise a clear error with the target question ID if none are eligible.
     if not candidates:
         raise ValueError(
             f"No eligible irrelevant evidence found for question {question.id}."
         )
 
-    # Select first candidate deterministically.
+    # Select the first eligible candidate for deterministic ranking.
     candidate = candidates[0]
 
-    # Return candidate.context.
+    # Return the selected candidate's context as the irrelevant evidence.
     return candidate.context
 
 
