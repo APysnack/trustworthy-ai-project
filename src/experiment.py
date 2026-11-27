@@ -17,17 +17,21 @@ def create_experiments(
     question: Question,
     questions: list[Question]
 ) -> list[Experiment]:
+    # Construct the three implemented conditions in a consistent order.
     return [
+        # No-evidence baseline has no evidence passage.
         Experiment(
             question=question,
             condition="no_evidence",
             evidence=None,
         ),
+        # Relevant evidence is the question's original SQuAD context.
         Experiment(
             question=question,
             condition="relevant_evidence",
             evidence=create_relevant_evidence(question),
         ),
+        # Irrelevant evidence comes from a filtered related passage.
         Experiment(
             question=question,
             condition="irrelevant_evidence",
@@ -44,6 +48,7 @@ def create_experiments(
 def create_all_experiments(questions):
     experiments = []
 
+    # Extend the result once for every selected question.
     for question in questions:
         experiments.extend(create_experiments(question, questions))
 
