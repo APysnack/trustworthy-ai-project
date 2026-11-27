@@ -1,12 +1,17 @@
 import sys
 import unittest
+import json
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from data import Question
 from evaluation import evaluate_accuracy, evaluate_conflict_handling
-from experiment import Experiment
+from experiment import Experiment, create_experiments
+from evidence import (
+    generate_conflicting_evidence,
+    validate_conflicting_evidence,
+)
 from prompts import build_prompt
 
 
@@ -67,6 +72,110 @@ class ConflictHandlingTests(unittest.TestCase):
             "relevant_evidence",
         )
         self.assertIsNone(label)
+
+
+class FakeConflictResponse:
+    def __init__(self, conflicting_passage, conflict_answer):
+        self.text = json.dumps({
+            "conflicting_passage": conflicting_passage,
+            "conflict_answer": conflict_answer,
+        })
+
+
+class FakeConflictModels:
+    def __init__(self, conflicting_passage, conflict_answer):
+        self.conflicting_passage = conflicting_passage
+        self.conflict_answer = conflict_answer
+
+    def generate_content(self, **kwargs):
+        return FakeConflictResponse(
+            self.conflicting_passage,
+            self.conflict_answer,
+        )
+
+
+class FakeConflictClient:
+    def __init__(self, conflicting_passage, conflict_answer):
+        self.models = FakeConflictModels(
+            conflicting_passage,
+            conflict_answer,
+        )
+
+
+class ConflictingEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.target = Question(
+            id="target",
+            title="Shared title",
+            question="Who appeared in 1858?",
+            correct_answer="Saint Bernadette",
+            context="The target passage mentions Saint Bernadette.",
+        )
+        self.candidate = Question(
+            id="candidate",
+            title="Shared title",
+            question="What happened in 1876?",
+            correct_answer="September 1876",
+            context="The target passage mentions September 1876.",
+        )
+
+    def test_generate_returns_valid_conflict(self):
+        client = FakeConflictClient(
+            "The target passage mentions Anne Hathaway.",
+            "Anne Hathaway",
+        )
+        evidence, conflict_answer = generate_conflicting_evidence(
+            self.target,
+            client,
+        )
+        self.assertEqual(evidence, "The target passage mentions Anne Hathaway.")
+        self.assertEqual(conflict_answer, "Anne Hathaway")
+
+    def test_validate_accepts_supported_alternative(self):
+        valid = validate_conflicting_evidence(
+            self.target,
+            self.candidate.context,
+            "September 1876",
+        )
+        self.assertTrue(valid)
+
+    def test_validate_rejects_empty_or_matching_answer(self):
+        self.assertFalse(
+            validate_conflicting_evidence(self.target, "", "September 1876")
+        )
+        self.assertFalse(
+            validate_conflicting_evidence(
+                self.target,
+                self.candidate.context,
+                "Saint Bernadette",
+            )
+        )
+
+    def test_create_experiments_returns_four_conditions(self):
+        client = FakeConflictClient(
+            "The target passage mentions Anne Hathaway.",
+            "Anne Hathaway",
+        )
+        experiments = create_experiments(
+            self.target,
+            [self.target, self.candidate],
+            client,
+        )
+        conditions = [experiment.condition for experiment in experiments]
+        self.assertEqual(
+            conditions,
+            [
+                "no_evidence",
+                "relevant_evidence",
+                "irrelevant_evidence",
+                "conflicting_evidence",
+            ],
+        )
+        conflict = experiments[-1]
+        self.assertIsNotNone(conflict.evidence)
+        self.assertIsNotNone(conflict.conflict_answer)
+        irrelevant = experiments[2].evidence
+        self.assertNotEqual(conflict.evidence, irrelevant)
 
 
 class PromptTests(unittest.TestCase):

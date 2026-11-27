@@ -35,7 +35,7 @@ def main():
         raise ValueError("The sample needs at least two distinct contexts.")
 
     # Expand two questions into the conditions supported by the current pipeline.
-    experiments = create_all_experiments(questions)
+    experiments = create_all_experiments(questions, client)
     
     # Generate model responses for every experiment record.
     responses = generate_responses(client, experiments)
