@@ -4,18 +4,35 @@ from experiment import Experiment
 '''construct the prompt for a question/condition
 Keep the four conditions as consistent as possible while varying the evidence'''
 def build_prompt(experiment: Experiment) -> str:
-    prompt = f"""Answer the following question.
+    # Reject conditions outside the four-condition experiment contract.
+    known_conditions = {
+        "no_evidence",
+        "relevant_evidence",
+        "irrelevant_evidence",
+        "conflicting_evidence",
+    }
 
-Question: {experiment.question.question}"""
-
-    # If condition == "no_evidence":
-        #   Do not include an evidence section.
-    # Otherwise:
-        #   Check that experiment.evidence is not empty.
-        #   Include experiment.evidence in the prompt.
-    if experiment.condition == "relevant_evidence":
-        prompt += f"\n\nEvidence: {experiment.evidence}"
-    elif experiment.condition != "no_evidence":
+    # Raise before prompt construction if an unknown condition was supplied.
+    if experiment.condition not in known_conditions:
         raise ValueError(f"Unknown condition: {experiment.condition}")
 
+    # Keep the answer-format instructions and question text consistent.
+    prompt = (
+        "Answer the following question in a few words. "
+        "Do not explain your answer.\n\n"
+        f"Question: {experiment.question.question}"
+    )
+
+    # Add evidence only for conditions that require a supplied passage.
+    if experiment.condition != "no_evidence":
+        # Evidence-bearing conditions must contain a nonempty passage.
+        if not experiment.evidence or not experiment.evidence.strip():
+            raise ValueError(
+                f"Evidence is required for condition {experiment.condition}."
+            )
+        # Insert the trimmed evidence without changing the shared base prompt.
+        prompt += f"\n\nEvidence: {experiment.evidence.strip()}"
+
+    # Add the answer cue consistently to every condition.
+    prompt += "\n\nAnswer:"
     return prompt
