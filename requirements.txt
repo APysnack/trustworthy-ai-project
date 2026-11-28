@@ -1,3 +1,5 @@
 datasets==5.0.1
 google-genai
 python-dotenv
+httpx
+matplotlib
