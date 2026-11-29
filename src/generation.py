@@ -33,6 +33,7 @@ def generate_responses(client, experiments):
             "question": experiment.question.question,
             "correct_answer": experiment.question.correct_answer,
             "evidence": experiment.evidence,
+            "conflict_answer": experiment.conflict_answer,
             "response": response,
         })
 

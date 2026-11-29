@@ -1,17 +1,24 @@
 import sys
 import unittest
 import json
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from data import Question
-from evaluation import evaluate_accuracy, evaluate_conflict_handling
+from evaluation import (
+    evaluate_accuracy,
+    evaluate_conflict_handling,
+    evaluate_evidence_support,
+    evaluate_results,
+)
 from experiment import Experiment, create_experiments
 from evidence import (
     generate_conflicting_evidence,
     validate_conflicting_evidence,
 )
+from generation import generate_responses
 from prompts import build_prompt
 
 
@@ -34,6 +41,166 @@ class AccuracyTests(unittest.TestCase):
         result = evaluate_accuracy("", "a copper statue")
         self.assertFalse(result["exact_match"])
         self.assertEqual(result["token_f1"], 0.0)
+
+
+class DatasetEvaluationTests(unittest.TestCase):
+    def test_evaluate_results_adds_local_metrics_and_preserves_source(self):
+        records = [
+            {
+                "question_id": "1",
+                "condition": "no_evidence",
+                "response": "The Main Building",
+                "correct_answer": "The Main Building",
+                "evidence": None,
+            },
+            {
+                "question_id": "2",
+                "condition": "relevant_evidence",
+                "response": "partially correct answer",
+                "correct_answer": "correct answer",
+                "evidence": "A passage",
+            },
+            {
+                "question_id": "3",
+                "condition": "conflicting_evidence",
+                "response": "alternative answer",
+                "correct_answer": "correct answer",
+                "conflict_answer": "alternative answer",
+                "evidence": "A conflicting passage",
+            },
+        ]
+
+        with patch(
+            "evaluation.evaluate_evidence_support",
+            side_effect=[None, "unsupported", "unclear"],
+        ):
+            evaluated = evaluate_results(records, client=object())
+
+        self.assertEqual(len(evaluated), 3)
+        self.assertTrue(evaluated[0]["exact_match"])
+        self.assertIsNone(evaluated[0]["evidence_support_label"])
+        self.assertEqual(evaluated[0]["conflict_behavior"], None)
+
+        self.assertFalse(evaluated[1]["exact_match"])
+        self.assertGreater(evaluated[1]["token_f1"], 0.0)
+        self.assertEqual(evaluated[1]["evidence_support_label"], "unsupported")
+
+        self.assertEqual(
+            evaluated[2]["conflict_behavior"],
+            "follows_conflict",
+        )
+        self.assertEqual(evaluated[2]["evidence_support_label"], "unclear")
+
+        self.assertNotIn("exact_match", records[0])
+        self.assertNotIn("evidence_support_label", records[1])
+
+    def test_judge_label_is_preserved(self):
+        record = {
+            "condition": "relevant_evidence",
+            "response": "a copper statue",
+            "correct_answer": "a copper statue",
+            "evidence": "The passage mentions a copper statue.",
+        }
+        with patch("evaluation.evaluate_evidence_support", return_value="supported"):
+            result = evaluate_results([record], client=object())[0]
+
+        self.assertEqual(result["evidence_support_label"], "supported")
+
+    def test_invalid_judge_label_is_recorded_as_failed(self):
+        record = {
+            "condition": "relevant_evidence",
+            "response": "a copper statue",
+            "correct_answer": "a copper statue",
+            "evidence": "The passage mentions a copper statue.",
+        }
+        with patch("evaluation.evaluate_evidence_support", return_value="yes"):
+            with self.assertRaisesRegex(ValueError, "Invalid evidence-support label"):
+                evaluate_results([record], client=object())
+
+
+class FakeJudgeResponse:
+    def __init__(self, text):
+        self.text = text
+
+
+class FakeJudgeModels:
+    def __init__(self, responses):
+        self.responses = iter(responses)
+        self.calls = 0
+
+    def generate_content(self, **kwargs):
+        self.calls += 1
+        return FakeJudgeResponse(next(self.responses))
+
+
+class FakeJudgeClient:
+    def __init__(self, responses):
+        self.models = FakeJudgeModels(responses)
+
+
+class EvidenceSupportTests(unittest.TestCase):
+    def test_returns_judge_labels_unchanged(self):
+        for label in ("supported", "unsupported", "unclear"):
+            with self.subTest(label=label):
+                client = FakeJudgeClient([json.dumps({"label": label})])
+                result = evaluate_evidence_support(
+                    "Paris is the capital.",
+                    "Paris is France's capital.",
+                    "relevant_evidence",
+                    client,
+                )
+                self.assertEqual(result, label)
+                self.assertEqual(client.models.calls, 1)
+
+    def test_no_evidence_returns_none_without_calling_judge(self):
+        client = FakeJudgeClient([])
+        result = evaluate_evidence_support(
+            "Paris",
+            None,
+            "no_evidence",
+            client,
+        )
+        self.assertIsNone(result)
+        self.assertEqual(client.models.calls, 0)
+
+    def test_empty_response_or_evidence_is_unclear_without_judge_call(self):
+        client = FakeJudgeClient([])
+        result = evaluate_evidence_support(
+            "",
+            "Some evidence.",
+            "relevant_evidence",
+            client,
+        )
+        self.assertEqual(result, "unclear")
+        self.assertEqual(client.models.calls, 0)
+
+    def test_retries_once_for_malformed_judge_output(self):
+        client = FakeJudgeClient([
+            "not json",
+            json.dumps({"label": "supported"}),
+        ])
+        result = evaluate_evidence_support(
+            "Paris is the capital.",
+            "Paris is France's capital.",
+            "relevant_evidence",
+            client,
+        )
+        self.assertEqual(result, "supported")
+        self.assertEqual(client.models.calls, 2)
+
+    def test_raises_after_two_invalid_judge_outputs(self):
+        client = FakeJudgeClient([
+            json.dumps({"label": "maybe"}),
+            json.dumps({"label": "maybe"}),
+        ])
+        with self.assertRaisesRegex(ValueError, "Unknown evidence-support label"):
+            evaluate_evidence_support(
+                "Paris is the capital.",
+                "Paris is France's capital.",
+                "relevant_evidence",
+                client,
+            )
+        self.assertEqual(client.models.calls, 2)
 
 
 class ConflictHandlingTests(unittest.TestCase):
@@ -207,6 +374,30 @@ class PromptTests(unittest.TestCase):
         experiment = Experiment(self.question, "unknown", "evidence")
         with self.assertRaises(ValueError):
             build_prompt(experiment)
+
+
+class GenerationRecordTests(unittest.TestCase):
+    def test_records_include_conflict_answer_for_every_condition(self):
+        question = Question(
+            id="1",
+            title="Test title",
+            question="What changed?",
+            correct_answer="1876",
+            context="The event happened in 1876.",
+        )
+        experiment = Experiment(
+            question=question,
+            condition="conflicting_evidence",
+            evidence="The event happened in 1987.",
+            conflict_answer="1987",
+        )
+
+        with patch("generation.generate_response", return_value="1987"):
+            records = generate_responses(client=object(), experiments=[experiment])
+
+        self.assertEqual(records[0]["conflict_answer"], "1987")
+        self.assertEqual(records[0]["evidence"], "The event happened in 1987.")
+        self.assertEqual(records[0]["response"], "1987")
 
 
 if __name__ == "__main__":

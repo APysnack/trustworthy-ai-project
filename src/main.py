@@ -6,7 +6,7 @@ from data import prepare_questions
 from experiment import create_all_experiments
 from generation import generate_responses
 from results import save_results
-# from evaluation import evaluate_results
+from evaluation import evaluate_results
 
 
 def main():
@@ -40,8 +40,16 @@ def main():
     # Generate model responses for every experiment record.
     responses = generate_responses(client, experiments)
 
-    # Save raw responses without overwriting evaluation TODOs in source modules.
+    # Preserve the raw response records before adding local evaluation fields.
     save_results(responses, "results/results.json")
+
+    # Keep raw output even when evidence judging is not yet implemented.
+    try:
+        evaluated_results = evaluate_results(responses, client)
+    except NotImplementedError:
+        print("Evidence-support judging is not implemented; raw results were saved.")
+    else:
+        save_results(evaluated_results, "results/evaluated_results.json")
 
     print(f"Generated {len(responses)} responses for {len(questions)} questions.")
     for result in responses:
