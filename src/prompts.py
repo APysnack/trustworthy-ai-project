@@ -1,9 +1,16 @@
-from experiment import Experiment
+from typing import TYPE_CHECKING
 
-# TODO: Figure out prompt wording, llm should answer in few words to match SQuAD answer format 
-'''construct the prompt for a question/condition
-Keep the four conditions as consistent as possible while varying the evidence'''
-def build_prompt(experiment: Experiment) -> str:
+# Import Experiment for type checking only to avoid circular imports.
+if TYPE_CHECKING:
+    from experiment import Experiment
+
+# TODO: Figure out prompt wording, llm should answer in few words to match SQuAD answer format
+"""construct the prompt for a question/condition
+Keep the four conditions as consistent as possible while varying the evidence"""
+
+
+# Use a string type hint because Experiment is not imported at runtime.
+def build_prompt(experiment: "Experiment") -> str:
     # Reject conditions outside the four-condition experiment contract.
     known_conditions = {
         "no_evidence",
