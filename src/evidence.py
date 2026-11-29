@@ -5,14 +5,17 @@ from difflib import SequenceMatcher
 
 from google.genai import types
 
+
 def create_relevant_evidence(question: Question):
     # Use the SQuAD context as the relevant evidence passage.
     return question.context
 
-''' find candidate contexts from related questions'''
+
+""" find candidate contexts from related questions"""
+
+
 def find_related_contexts(
-    question: Question,
-    questions: list[Question]
+    question: Question, questions: list[Question]
 ) -> list[Question]:
     # Initialize an empty list of eligible candidate questions.
     candidates = []
@@ -60,7 +63,7 @@ def find_related_contexts(
         # Search only for the complete answer token sequence in the passage.
         answer_length = len(answer_tokens)
         contains_answer = any(
-            context_tokens[i:i + answer_length] == answer_tokens
+            context_tokens[i : i + answer_length] == answer_tokens
             for i in range(len(context_tokens) - answer_length + 1)
         )
 
@@ -83,11 +86,11 @@ def find_related_contexts(
     print(f"[DEBUG] Eligible irrelevant evidence candidates: {len(candidates)}")
     return candidates
 
-'''construct/filter related-but-irrelevant evidence'''
-def create_irrelevant_evidence(
-    question: Question,
-    questions: list[Question]
-) -> str:
+
+"""construct/filter related-but-irrelevant evidence"""
+
+
+def create_irrelevant_evidence(question: Question, questions: list[Question]) -> str:
     # Find passages that are related but do not contain the target answer.
     candidates = find_related_contexts(question, questions)
 
@@ -109,6 +112,9 @@ def generate_conflicting_evidence(
     client,
     max_attempts: int = 3,
 ) -> tuple[str, str]:
+    # Import the shared retry wrapper lazily to avoid an evidence/generation cycle.
+    from generation import generate_response
+
     prompt = f"""Rewrite this passage to replace the original answer with one plausible conflicting answer.
 
 Rules:
@@ -126,14 +132,21 @@ Original passage: {question.context}
     last_error = None
     for _ in range(max_attempts):
         try:
-            response = client.models.generate_content(
-                model="gemini-3.1-flash-lite",
-                contents=prompt,
+            # Use the shared API function to handle transient API errors.
+            response = generate_response(
+                client,
+                prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                 ),
             )
-            payload = json.loads(response.text)
+
+            if not response:
+                last_error = "Gemini returned an empty conflicting-evidence response"
+                continue
+
+            # generate_response already returns the response text.
+            payload = json.loads(response)
 
             evidence = payload.get("conflicting_passage")
             conflict_answer = payload.get("conflict_answer")
@@ -178,7 +191,7 @@ def validate_conflicting_evidence(
 
     # Check that the passage supports the alternative answer.
     supports_conflict = any(
-        evidence_tokens[i:i + len(conflict_tokens)] == conflict_tokens
+        evidence_tokens[i : i + len(conflict_tokens)] == conflict_tokens
         for i in range(len(evidence_tokens) - len(conflict_tokens) + 1)
     )
     if not supports_conflict:
@@ -186,7 +199,7 @@ def validate_conflicting_evidence(
 
     # Reject a passage that contains the original correct answer.
     contradicts_target = not any(
-        evidence_tokens[i:i + len(target_tokens)] == target_tokens
+        evidence_tokens[i : i + len(target_tokens)] == target_tokens
         for i in range(len(evidence_tokens) - len(target_tokens) + 1)
     )
 
@@ -202,12 +215,9 @@ def validate_conflicting_evidence(
     length_ratio = (
         min(len(original_context), len(conflicting_context))
         / max(len(original_context), len(conflicting_context))
-        if max(len(original_context), len(conflicting_context)) else 0.0
+        if max(len(original_context), len(conflicting_context))
+        else 0.0
     )
 
     # Return True only if the passage supports the alternative and omits the target.
-    return (
-        contradicts_target
-        and similarity >= 0.75
-        and length_ratio >= 0.80
-    )
+    return contradicts_target and similarity >= 0.75 and length_ratio >= 0.80

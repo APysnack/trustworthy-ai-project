@@ -1,4 +1,5 @@
 import sys
+import tempfile
 import unittest
 import json
 from unittest.mock import patch
@@ -378,26 +379,32 @@ class PromptTests(unittest.TestCase):
 
 class GenerationRecordTests(unittest.TestCase):
     def test_records_include_conflict_answer_for_every_condition(self):
-        question = Question(
-            id="1",
-            title="Test title",
-            question="What changed?",
-            correct_answer="1876",
-            context="The event happened in 1876.",
-        )
-        experiment = Experiment(
-            question=question,
-            condition="conflicting_evidence",
-            evidence="The event happened in 1987.",
-            conflict_answer="1987",
-        )
+        trials = [{
+            "question_id": "1",
+            "condition": "conflicting_evidence",
+            "question": "What changed?",
+            "correct_answer": "1876",
+            "evidence": "The event happened in 1987.",
+            "conflict_answer": "1987",
+            "response": None,
+            "status": "pending",
+            "error_code": None,
+            "error": None,
+        }]
 
-        with patch("generation.generate_response", return_value="1987"):
-            records = generate_responses(client=object(), experiments=[experiment])
+        with tempfile.TemporaryDirectory() as directory:
+            filename = str(Path(directory) / "results.json")
+            with patch("generation.generate_response", return_value="1987"):
+                records = generate_responses(
+                    client=object(),
+                    trials=trials,
+                    filename=filename,
+                )
 
         self.assertEqual(records[0]["conflict_answer"], "1987")
         self.assertEqual(records[0]["evidence"], "The event happened in 1987.")
         self.assertEqual(records[0]["response"], "1987")
+        self.assertEqual(records[0]["status"], "completed")
 
 
 if __name__ == "__main__":

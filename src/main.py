@@ -1,29 +1,35 @@
 import os
 from dotenv import load_dotenv
 from google import genai
+from google.genai import errors
 
 from data import prepare_questions
-from experiment import create_all_experiments
-from generation import generate_responses
-from results import save_results
+from experiment import create_experiments
+from generation import generate_responses, handle_api_error, NETWORK_ERRORS
+from results import save_results, load_results
 from evaluation import evaluate_results
+
+RAW_RESULTS_FILE = "results/raw_results.json"
+EVALUATED_RESULTS_FILE = "results/evaluated_results.json"
 
 
 def main():
     load_dotenv()  # Load environment variables from .env file
-    
+
     # Read either supported environment variable name for the Gemini API key.
     google_api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
+
     # Stop before experiment setup if credentials are missing.
     if not google_api_key:
         raise ValueError("Set GOOGLE_API_KEY or GEMINI_API_KEY")
-    
+
     # Create the shared Gemini client once for the whole small run.
     client = genai.Client(api_key=google_api_key)
 
     # Load a small pool, then choose questions with different contexts so that
     # each question has a usable irrelevant-evidence candidate.
     question_pool = prepare_questions(0, 10)
+
     # Keep only the first representative question for each distinct context.
     questions_by_context = {}
     for question in question_pool:
@@ -31,36 +37,78 @@ def main():
 
     # Select the first two representative questions for this pilot run.
     questions = list(questions_by_context.values())[:2]
+
     if len(questions) < 2:
         raise ValueError("The sample needs at least two distinct contexts.")
 
-    # Expand two questions into the conditions supported by the current pipeline.
-    experiments = create_all_experiments(questions, client)
-    
-    # Generate model responses for every experiment record.
-    responses = generate_responses(client, experiments)
+    # Load previously saved trials.
+    trials = load_results(RAW_RESULTS_FILE)
 
-    # Preserve the raw response records before adding local evaluation fields.
-    save_results(responses, "results/results.json")
+    # Ensure saved trials belong to the current question selection.
+    selected_question_ids = {question.id for question in questions}
 
-    # Keep raw output even when evidence judging is not yet implemented.
-    try:
-        evaluated_results = evaluate_results(responses, client)
-    except NotImplementedError:
-        print("Evidence-support judging is not implemented; raw results were saved.")
-    else:
-        save_results(evaluated_results, "results/evaluated_results.json")
-
-    print(f"Generated {len(responses)} responses for {len(questions)} questions.")
-    for result in responses:
-        print(
-            f"[{result['condition']}] {result['question']} -> "
-            f"{result['response']}"
+    if any(trial["question_id"] not in selected_question_ids for trial in trials):
+        raise ValueError(
+            "Saved trials belong to a different question selection. "
+            "Archive raw_results.json before starting a new experiment."
         )
 
-    # evaluated_results = evaluate_results(responses)
+    # Identify questions whose experiments have already been prepared.
+    prepared_question_ids = {trial["question_id"] for trial in trials}
 
-    # save_results(evaluated_results, "results/results.json")
+    # Prepare experiments only for questions that have not been processed.
+    for question in questions:
+        if question.id in prepared_question_ids:
+            print(f"[CHECKPOINT] Skipping prepared question {question.id}")
+            continue
+
+        # Expand the question into its four experimental conditions.
+        try:
+            experiments = create_experiments(question, questions, client)
+
+        except (errors.APIError, *NETWORK_ERRORS) as error:
+            # Stop execution for non-retryable API errors.
+            if not handle_api_error(error):
+                raise
+
+            # Skip questions that failed preparation after exhausting retries.
+            print(
+                f"[ERROR] Failed to prepare question {question.id}: "
+                f"{error}. Skipping..."
+            )
+
+            continue
+
+        # Convert each Experiment into a trial dictionary.
+        for experiment in experiments:
+            trials.append(
+                {
+                    "question_id": experiment.question.id,
+                    "condition": experiment.condition,
+                    "question": experiment.question.question,
+                    "correct_answer": experiment.question.correct_answer,
+                    "evidence": experiment.evidence,
+                    "conflict_answer": experiment.conflict_answer,
+                    "response": None,
+                    "status": "pending",
+                    "error_code": None,
+                    "error": None,
+                }
+            )
+
+        # Save prepared trials after each question.
+        save_results(trials, RAW_RESULTS_FILE)
+
+        print(f"[CHECKPOINT] Saved trials for question {question.id}")
+
+    # Generate model responses for every unfinished trial.
+    responses = generate_responses(client, trials, RAW_RESULTS_FILE)
+
+    print(f"Generated {len(responses)} completed responses.")
+
+    # Evaluate completed raw responses and save the separate evaluated dataset.
+    evaluated_results = evaluate_results(responses, client)
+    save_results(evaluated_results, EVALUATED_RESULTS_FILE)
 
     # for result in evaluated_results:
     #     print(f"Condition: {result['condition']}")

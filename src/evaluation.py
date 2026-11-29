@@ -109,17 +109,26 @@ Evidence:
 
     last_error = None
     for attempt in range(2):
+        # Use the shared Gemini wrapper so transient service errors are retried.
+        from generation import generate_response
+
         # Request a machine-readable label so result values match the agreed schema.
-        judgment = client.models.generate_content(
-            model=JUDGE_MODEL,
-            contents=prompt,
+        judgment = generate_response(
+            client,
+            prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
             ),
         )
 
+        if not judgment:
+            last_error = "Gemini returned an empty evidence-support response"
+            if attempt == 0:
+                prompt += "\nReturn a valid JSON object with the required label only."
+            continue
+
         try:
-            payload = json.loads(judgment.text)
+            payload = json.loads(judgment)
             label = payload.get("label")
             if isinstance(label, str) and label in EVIDENCE_SUPPORT_LABELS:
                 return cast(EvidenceSupportLabel, label)
