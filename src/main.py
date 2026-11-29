@@ -28,15 +28,15 @@ def main():
 
     # Load a small pool, then choose questions with different contexts so that
     # each question has a usable irrelevant-evidence candidate.
-    question_pool = prepare_questions(0, 10)
+    question_pool = prepare_questions(0, 300)
 
     # Keep only the first representative question for each distinct context.
     questions_by_context = {}
     for question in question_pool:
         questions_by_context.setdefault(question.context, question)
 
-    # Select the first two representative questions for this pilot run.
-    questions = list(questions_by_context.values())[:2]
+    # Select representative questions from distinct contexts.
+    questions = list(questions_by_context.values())
 
     if len(questions) < 2:
         raise ValueError("The sample needs at least two distinct contexts.")
@@ -72,6 +72,23 @@ def main():
                 raise
 
             # Skip questions that failed preparation after exhausting retries.
+            print(
+                f"[ERROR] Failed to prepare question {question.id}: "
+                f"{error}. Skipping..."
+            )
+
+            continue
+
+        except ValueError as error:
+            # Only skip known evidence preparation failures.
+            if not str(error).startswith(
+                (
+                    "No eligible irrelevant evidence found",
+                    "No valid conflicting evidence found",
+                )
+            ):
+                raise
+
             print(
                 f"[ERROR] Failed to prepare question {question.id}: "
                 f"{error}. Skipping..."
