@@ -36,7 +36,7 @@ def main():
         questions_by_context.setdefault(question.context, question)
 
     # Select the first two representative questions for this pilot run.
-    questions = list(questions_by_context.values())
+    questions = list(questions_by_context.values())[:2]
 
     if len(questions) < 2:
         raise ValueError("The sample needs at least two distinct contexts.")
