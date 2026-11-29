@@ -79,6 +79,23 @@ def main():
 
             continue
 
+        except ValueError as error:
+            # Only skip known evidence preparation failures.
+            if not str(error).startswith(
+                (
+                    "No eligible irrelevant evidence found",
+                    "No valid conflicting evidence found",
+                )
+            ):
+                raise
+
+            print(
+                f"[ERROR] Failed to prepare question {question.id}: "
+                f"{error}. Skipping..."
+            )
+
+            continue
+
         # Convert each Experiment into a trial dictionary.
         for experiment in experiments:
             trials.append(
