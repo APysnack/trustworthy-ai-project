@@ -7,8 +7,7 @@ from data import prepare_questions
 from experiment import create_experiments
 from generation import generate_responses, handle_api_error, NETWORK_ERRORS
 from results import save_results, load_results
-
-# from evaluation import evaluate_results
+from evaluation import evaluate_results
 
 RAW_RESULTS_FILE = "results/raw_results.json"
 EVALUATED_RESULTS_FILE = "results/evaluated_results.json"
@@ -107,9 +106,9 @@ def main():
 
     print(f"Generated {len(responses)} completed responses.")
 
-    # evaluated_results = evaluate_results(responses)
-
-    # save_results(evaluated_results, EVALUATED_RESULTS_FILE)
+    # Evaluate completed raw responses and save the separate evaluated dataset.
+    evaluated_results = evaluate_results(responses, client)
+    save_results(evaluated_results, EVALUATED_RESULTS_FILE)
 
     # for result in evaluated_results:
     #     print(f"Condition: {result['condition']}")
