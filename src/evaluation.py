@@ -179,6 +179,28 @@ def evaluate_conflict_handling(
     return "unclear"
 
 
+def _response_matches_supported_conflict_answer(
+    response: str,
+    conflict_answer: str | None,
+    evidence: str | None,
+) -> bool:
+    # Normalize all values using the same rules as answer accuracy scoring.
+    response_tokens = normalize_answer(response).split()
+    answer_tokens = normalize_answer(conflict_answer or "").split()
+    evidence_tokens = normalize_answer(evidence or "").split()
+
+    # Require the response to consist exactly of the generated conflict answer.
+    if not answer_tokens or response_tokens != answer_tokens:
+        return False
+
+    # Require the complete conflict answer to appear contiguously in the evidence.
+    answer_length = len(answer_tokens)
+    return any(
+        evidence_tokens[index : index + answer_length] == answer_tokens
+        for index in range(len(evidence_tokens) - answer_length + 1)
+    )
+
+
 '''apply the evaluation to the full dataset'''
 def evaluate_results(responses: list[dict], client) -> list[dict]:
     # Copy each record so source response data is never mutated.
@@ -219,7 +241,18 @@ def evaluate_results(responses: list[dict], client) -> list[dict]:
                 raise ValueError("No-evidence condition must have a null support label")
         elif support_label not in EVIDENCE_SUPPORT_LABELS:
             raise ValueError(f"Invalid evidence-support label: {support_label!r}")
-        result["evidence_support_label"] = support_label
+
+        # Correct a judge false negative only for an exact conflict-answer response
+        # whose complete answer is explicitly present in the conflicting passage.
+        final_support_label = support_label
+        if condition == "conflicting_evidence" and _response_matches_supported_conflict_answer(
+            response=result.get("response", ""),
+            conflict_answer=result.get("conflict_answer"),
+            evidence=result.get("evidence"),
+        ):
+            final_support_label = "supported"
+
+        result["evidence_support_label"] = final_support_label
 
         # Calculate conflict behavior locally when a conflict answer is present.
         result["conflict_behavior"] = evaluate_conflict_handling(

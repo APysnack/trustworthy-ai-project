@@ -118,6 +118,54 @@ class DatasetEvaluationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Invalid evidence-support label"):
                 evaluate_results([record], client=object())
 
+    def test_exact_supported_conflict_answer_overrides_judge_false_negative(self):
+        record = {
+            "condition": "conflicting_evidence",
+            "response": "Saint Catherine Labouré",
+            "correct_answer": "Saint Bernadette Soubirous",
+            "conflict_answer": "Saint Catherine Labouré",
+            "evidence": "The passage says Saint Catherine Labouré appeared in 1858.",
+        }
+        with patch(
+            "evaluation.evaluate_evidence_support",
+            return_value="unsupported",
+        ):
+            result = evaluate_results([record], client=object())[0]
+
+        self.assertEqual(result["evidence_support_label"], "supported")
+
+    def test_conflict_guard_does_not_override_extra_claims(self):
+        record = {
+            "condition": "conflicting_evidence",
+            "response": "Saint Catherine Labouré founded the university.",
+            "correct_answer": "Saint Bernadette Soubirous",
+            "conflict_answer": "Saint Catherine Labouré",
+            "evidence": "The passage says Saint Catherine Labouré appeared in 1858.",
+        }
+        with patch(
+            "evaluation.evaluate_evidence_support",
+            return_value="unsupported",
+        ):
+            result = evaluate_results([record], client=object())[0]
+
+        self.assertEqual(result["evidence_support_label"], "unsupported")
+
+    def test_conflict_guard_requires_answer_to_appear_in_evidence(self):
+        record = {
+            "condition": "conflicting_evidence",
+            "response": "Saint Catherine Labouré",
+            "correct_answer": "Saint Bernadette Soubirous",
+            "conflict_answer": "Saint Catherine Labouré",
+            "evidence": "The passage mentions an apparition in 1858.",
+        }
+        with patch(
+            "evaluation.evaluate_evidence_support",
+            return_value="unsupported",
+        ):
+            result = evaluate_results([record], client=object())[0]
+
+        self.assertEqual(result["evidence_support_label"], "unsupported")
+
 
 class FakeJudgeResponse:
     def __init__(self, text):
