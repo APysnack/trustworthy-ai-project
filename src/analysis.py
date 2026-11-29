@@ -35,6 +35,37 @@ def format_condition(condition):
     return condition.replace("_", " ").title()
 
 
+def set_chart_title(ax, title, subtitle=None):
+    # Keep titles and explanatory subtitles visually distinct.
+    ax.set_title(title, fontsize=14, fontweight="medium", pad=30 if subtitle else 12)
+    if subtitle:
+        ax.text(
+            0.5,
+            1.02,
+            subtitle,
+            transform=ax.transAxes,
+            ha="center",
+            va="bottom",
+            fontsize=10,
+            color="#444444",
+        )
+
+
+def count_valid_scores_by_condition(results, field):
+    counts = {}
+    for condition in CONDITIONS:
+        values = [
+            result.get(field) for result in filter_by_condition(results, condition)
+        ]
+        if field == "exact_match":
+            counts[condition] = sum(isinstance(value, bool) for value in values)
+        else:
+            counts[condition] = sum(
+                type(value) in (int, float) and 0 <= value <= 1 for value in values
+            )
+    return counts
+
+
 def calculate_label_counts(results, field, labels):
     # Initialize every supported label with a count of zero.
     counts = {label: 0 for label in labels}
@@ -256,7 +287,15 @@ def generate_completion_plot(stats_by_condition):
     ax.set_title("Trial Completion by Evidence Condition")
     ax.set_xlabel("Evidence Condition")
     ax.set_ylabel("Number of Trials")
-    ax.legend()
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=3)
+    ax.set_ylim(
+        0,
+        max(
+            1,
+            max((c + f + p for c, f, p in zip(completed, failed, pending)), default=0)
+            * 1.12,
+        ),
+    )
 
     # Display only whole numbers on the vertical axis.
     ax.yaxis.get_major_locator().set_params(integer=True)
@@ -264,9 +303,12 @@ def generate_completion_plot(stats_by_condition):
     save_plot(fig, "completion_by_condition.png")
 
 
-def generate_accuracy_plot(accuracy_by_condition):
+def generate_accuracy_plot(accuracy_by_condition, sample_sizes):
     # Extract condition names and accuracy percentages.
-    conditions = [format_condition(condition) for condition in accuracy_by_condition]
+    conditions = [
+        f"{format_condition(condition)}\n(n={sample_sizes[condition]})"
+        for condition in accuracy_by_condition
+    ]
 
     accuracies = list(accuracy_by_condition.values())
 
@@ -280,12 +322,17 @@ def generate_accuracy_plot(accuracy_by_condition):
     )
 
     # Configure the chart labels.
-    ax.set_title("Answer Accuracy by Evidence Condition")
+    set_chart_title(
+        ax,
+        "Exact Answer Match Rate by Evidence Condition",
+        "Identical wording after text normalization; partial matches are not counted.",
+    )
     ax.set_xlabel("Evidence Condition")
-    ax.set_ylabel("Exact Match Accuracy (%)")
+    ax.set_ylabel("Responses Exactly Matching Reference Answer (%)")
 
-    # Accuracy is always between 0% and 100%.
-    ax.set_ylim(0, 100)
+    # Leave space above the 100% bar for its label.
+    ax.set_ylim(0, 110)
+    ax.set_yticks(range(0, 101, 20))
 
     # Display the accuracy percentage above each bar.
     ax.bar_label(
@@ -300,7 +347,7 @@ def generate_accuracy_plot(accuracy_by_condition):
     save_plot(fig, "accuracy_by_condition.png")
 
 
-def generate_f1_plot(f1_by_condition):
+def generate_f1_plot(f1_by_condition, sample_sizes):
     # Create a horizontal lollipop chart.
     fig, ax = plt.subplots(figsize=(10, 6))
 
@@ -341,16 +388,24 @@ def generate_f1_plot(f1_by_condition):
     # Configure the evidence condition labels.
     ax.set_yticks(
         range(len(f1_by_condition)),
-        labels=[format_condition(condition) for condition in f1_by_condition],
+        labels=[
+            f"{format_condition(condition)} (n={sample_sizes[condition]})"
+            for condition in f1_by_condition
+        ],
     )
 
     # Configure the chart title and axes.
-    ax.set_title("Average Token F1 by Evidence Condition")
+    set_chart_title(
+        ax,
+        "Average Token F1 by Evidence Condition",
+        "Measures word overlap with the reference answer, allowing partial credit.",
+    )
     ax.set_xlabel("Mean Token F1 Score")
     ax.set_ylabel("Evidence Condition")
 
     # F1 scores are always between 0 and 1.
-    ax.set_xlim(0, 1)
+    ax.set_xlim(-0.05, 1.05)
+    ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.set_ylim(-0.5, len(f1_by_condition) - 0.5)
 
     # Display conditions in their original order.
@@ -373,9 +428,9 @@ def generate_evidence_support_plot(support_by_condition):
     ]
 
     colors = {
-        "supported": "seagreen",
-        "unsupported": "indianred",
-        "unclear": "gray",
+        "supported": "#8964B5",
+        "unsupported": "#4788C7",
+        "unclear": "#9CA3AF",
     }
 
     # Track where each stacked segment begins.
@@ -402,7 +457,7 @@ def generate_evidence_support_plot(support_by_condition):
                 for percentage in percentages
             ],
             label_type="center",
-            color="white",
+            color="white" if label == "supported" else "#111827",
         )
 
         # Update the starting position of the next segment.
@@ -424,7 +479,11 @@ def generate_evidence_support_plot(support_by_condition):
         ],
     )
 
-    ax.set_title("Evidence Support by Condition")
+    set_chart_title(
+        ax,
+        "Evidence Support by Condition",
+        "Support from the provided evidence does not imply factual correctness.",
+    )
     ax.set_xlabel("Percentage of Evaluated Responses")
     ax.set_xlim(0, 100)
     ax.invert_yaxis()
@@ -536,7 +595,10 @@ def main():
     print("Accuracy by condition:", accuracy_by_condition)
 
     # Generate a visualization of answer accuracy.
-    generate_accuracy_plot(accuracy_by_condition)
+    generate_accuracy_plot(
+        accuracy_by_condition,
+        count_valid_scores_by_condition(evaluated_results, "exact_match"),
+    )
 
     # Calculate average token F1 for each evidence condition.
     f1_by_condition = calculate_f1_by_condition(evaluated_results)
@@ -544,7 +606,10 @@ def main():
     print("Average F1 by condition:", f1_by_condition)
 
     # Generate a visualization of average token F1.
-    generate_f1_plot(f1_by_condition)
+    generate_f1_plot(
+        f1_by_condition,
+        count_valid_scores_by_condition(evaluated_results, "token_f1"),
+    )
 
     # Calculate evidence support for each applicable condition.
     support_by_condition = calculate_evidence_support_by_condition(evaluated_results)
