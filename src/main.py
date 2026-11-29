@@ -28,14 +28,14 @@ def main():
 
     # Load a small pool, then choose questions with different contexts so that
     # each question has a usable irrelevant-evidence candidate.
-    question_pool = prepare_questions(0, 300)
+    question_pool = prepare_questions(0, 10)
 
     # Keep only the first representative question for each distinct context.
     questions_by_context = {}
     for question in question_pool:
         questions_by_context.setdefault(question.context, question)
 
-    # Select representative questions from distinct contexts.
+    # Select the first two representative questions for this pilot run.
     questions = list(questions_by_context.values())
 
     if len(questions) < 2:
