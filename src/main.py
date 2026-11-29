@@ -13,6 +13,66 @@ RAW_RESULTS_FILE = "results/raw_results.json"
 EVALUATED_RESULTS_FILE = "results/evaluated_results.json"
 
 
+def evaluate_with_checkpoints(responses, client):
+    # Load previously saved evaluations.
+    saved_evaluations = load_results(EVALUATED_RESULTS_FILE)
+
+    # Index saved evaluations by question ID and condition.
+    saved_by_trial = {
+        (result["question_id"], result["condition"]): result
+        for result in saved_evaluations
+    }
+
+    evaluated_results = []
+
+    # Reuse saved evaluations only when the original trial data matches.
+    for response in responses:
+        key = (response["question_id"], response["condition"])
+        saved = saved_by_trial.get(key)
+
+        if saved is not None and all(
+            saved.get(field) == value for field, value in response.items()
+        ):
+            evaluated_results.append(saved)
+
+    # Identify trials that have already been evaluated.
+    evaluated_keys = {
+        (result["question_id"], result["condition"]) for result in evaluated_results
+    }
+
+    print(
+        f"[EVALUATION] Resuming with "
+        f"{len(evaluated_results)}/{len(responses)} completed evaluations."
+    )
+
+    # Save only evaluations belonging to the current responses.
+    save_results(evaluated_results, EVALUATED_RESULTS_FILE)
+
+    for response in responses:
+        key = (response["question_id"], response["condition"])
+
+        # Skip previously evaluated responses.
+        if key in evaluated_keys:
+            continue
+
+        # Evaluate a single response using the existing evaluation function.
+        result = evaluate_results([response], client)[0]
+
+        # Add the completed evaluation to the results.
+        evaluated_results.append(result)
+        evaluated_keys.add(key)
+
+        # Save immediately after each successful evaluation.
+        save_results(evaluated_results, EVALUATED_RESULTS_FILE)
+
+        print(
+            f"[EVALUATION] "
+            f"{len(evaluated_results)}/{len(responses)} responses evaluated."
+        )
+
+    return evaluated_results
+
+
 def main():
     load_dotenv()  # Load environment variables from .env file
 
@@ -28,15 +88,15 @@ def main():
 
     # Load a small pool, then choose questions with different contexts so that
     # each question has a usable irrelevant-evidence candidate.
-    question_pool = prepare_questions(0, 10)
+    question_pool = prepare_questions(0, 300)
 
     # Keep only the first representative question for each distinct context.
     questions_by_context = {}
     for question in question_pool:
         questions_by_context.setdefault(question.context, question)
 
-    # Select the first two representative questions for this pilot run.
-    questions = list(questions_by_context.values())[:2]
+    # Select representative questions from distinct contexts.
+    questions = list(questions_by_context.values())
 
     if len(questions) < 2:
         raise ValueError("The sample needs at least two distinct contexts.")
@@ -124,8 +184,9 @@ def main():
     print(f"Generated {len(responses)} completed responses.")
 
     # Evaluate completed raw responses and save the separate evaluated dataset.
-    evaluated_results = evaluate_results(responses, client)
-    save_results(evaluated_results, EVALUATED_RESULTS_FILE)
+    evaluated_results = evaluate_with_checkpoints(responses, client)
+
+    print(f"Evaluated {len(evaluated_results)} completed responses.")
 
     # for result in evaluated_results:
     #     print(f"Condition: {result['condition']}")
