@@ -99,12 +99,20 @@ def generate_conflicting_evidence(
 
 Rules:
 - Return JSON only with these exact keys: conflicting_passage, conflict_answer.
-- Keep the passage wording and structure almost identical.
+- Keep the passage wording and structure as close to the original as possible.
+- Make the minimum changes necessary to introduce the conflicting answer.
 - Replace every occurrence of the original answer, if present.
 - Do not change unrelated facts or add explanations.
-- The conflict answer must be factually plausible in context but different from the original answer.
+- The conflict answer must be plausible in context but factually different from the original answer.
+- The conflict answer must not be an alias, alternative name, synonym, or equivalent representation of the original answer.
+- The modified passage must directly answer the original question with the conflicting answer.
+- Preserve any details or phrases referenced by the original question.
+- Update any dependent facts, calculations, or percentages as necessary to maintain internal consistency.
+- The conflict answer must appear verbatim in the modified passage.
+- Keep the conflict answer concise and directly responsive to the question.
 - Remove every occurrence of the original answer from the conflicting passage.
 
+Original question: {question.question}
 Original answer: {question.correct_answer}
 Original passage: {question.context}
 """
