@@ -1,8 +1,13 @@
 import os
 import json
+import random
 from dataclasses import asdict, dataclass
 
 from datasets import load_dataset
+
+SAMPLE_SIZE = 6
+RANDOM_SEED = 42
+MAX_CONTEXT_LENGTH = 1000
 
 
 @dataclass
@@ -13,10 +18,13 @@ class Question:
     correct_answer: str
     context: str
 
+
 def load_squad():
     hf_token = os.getenv("HF_TOKEN")
+
     if hf_token:
         return load_dataset("rajpurkar/squad", split="train", token=hf_token)
+
     return load_dataset("rajpurkar/squad", split="train")
 
 
@@ -39,6 +47,47 @@ def prepare_questions(start, end):
     selected = select_questions(dataset, start, end)
 
     return [format_question(item) for item in selected]
+
+
+def prepare_question_pool():
+    # Load the entire SQuAD training dataset.
+    dataset = load_squad()
+
+    # Exclude questions whose contexts exceed the maximum length.
+    questions = [
+        format_question(item)
+        for item in dataset
+        if len(item["context"]) <= MAX_CONTEXT_LENGTH
+    ]
+
+    return questions
+
+
+def sample_questions(question_pool, sample_size=SAMPLE_SIZE, seed=RANDOM_SEED):
+    # Create a seeded random generator for reproducible sampling.
+    rng = random.Random(seed)
+
+    # Shuffle a copy without modifying the original question pool.
+    shuffled_questions = question_pool.copy()
+    rng.shuffle(shuffled_questions)
+
+    # Keep one randomly selected question per distinct context.
+    questions_by_context = {}
+
+    for question in shuffled_questions:
+        questions_by_context.setdefault(question.context, question)
+
+    unique_questions = list(questions_by_context.values())
+
+    # Ensure enough distinct contexts are available.
+    if len(unique_questions) < sample_size:
+        raise ValueError(
+            f"Requested {sample_size} questions, but only "
+            f"{len(unique_questions)} distinct contexts are available."
+        )
+
+    # Randomly select the requested number of questions.
+    return rng.sample(unique_questions, sample_size)
 
 
 def save_questions(questions, filename):

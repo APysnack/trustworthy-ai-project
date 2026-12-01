@@ -1,6 +1,7 @@
-from data import Question
+from data import Question, RANDOM_SEED
 import json
 import re
+import random
 from difflib import SequenceMatcher
 
 from google.genai import types
@@ -75,11 +76,15 @@ def create_irrelevant_evidence(question: Question, questions: list[Question]) ->
             f"No eligible irrelevant evidence found for question {question.id}."
         )
 
-    # Select the first eligible candidate for deterministic ranking.
-    candidate = candidates[0]
+    # Remove duplicate contexts so each passage has an equal chance
+    # of being selected.
+    unique_contexts = sorted({candidate.context for candidate in candidates})
 
-    # Return the selected candidate's context as the irrelevant evidence.
-    return candidate.context
+    # Seed the random generator using the experiment seed and question ID.
+    rng = random.Random(f"{RANDOM_SEED}:{question.id}")
+
+    # Randomly select and return one eligible context.
+    return rng.choice(unique_contexts)
 
 
 def generate_conflicting_evidence(

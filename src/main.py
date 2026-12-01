@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import errors
 
-from data import prepare_questions
+from data import prepare_question_pool, sample_questions
 from experiment import create_experiments
 from generation import generate_responses, handle_api_error, NETWORK_ERRORS
 from results import save_results, load_results
@@ -86,17 +86,15 @@ def main():
     # Create the shared Gemini client once for the whole small run.
     client = genai.Client(api_key=google_api_key)
 
-    # Load a small pool, then choose questions with different contexts so that
-    # each question has a usable irrelevant-evidence candidate.
-    question_pool = prepare_questions(0, 300)
+    # Load all questions that satisfy the context length restriction.
+    question_pool = prepare_question_pool()
 
-    # Keep only the first representative question for each distinct context.
-    questions_by_context = {}
-    for question in question_pool:
-        questions_by_context.setdefault(question.context, question)
+    print(f"[DATA] Loaded {len(question_pool)} eligible questions.")
 
-    # Select representative questions from distinct contexts.
-    questions = list(questions_by_context.values())
+    # Randomly sample questions with distinct contexts.
+    questions = sample_questions(question_pool)
+
+    print(f"[DATA] Selected {len(questions)} questions for the experiment.")
 
     if len(questions) < 2:
         raise ValueError("The sample needs at least two distinct contexts.")
@@ -123,8 +121,9 @@ def main():
             continue
 
         # Expand the question into its four experimental conditions.
+        # Use the entire filtered question pool to source irrelevant evidence.
         try:
-            experiments = create_experiments(question, questions, client)
+            experiments = create_experiments(question, question_pool, client)
 
         except (errors.APIError, *NETWORK_ERRORS) as error:
             # Stop execution for non-retryable API errors.
