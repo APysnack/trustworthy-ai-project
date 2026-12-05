@@ -5,9 +5,13 @@ from dataclasses import asdict, dataclass
 
 from datasets import load_dataset
 
-SAMPLE_SIZE = 6
-RANDOM_SEED = 42
+SAMPLE_SIZE = 100
+RANDOM_SEED = 314
 MAX_CONTEXT_LENGTH = 1000
+
+# Screening configuration.
+CANDIDATE_SAMPLE_SIZE = 200
+SCREENING_BATCH_SIZE = 50
 
 
 @dataclass
