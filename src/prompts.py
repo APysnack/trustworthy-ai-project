@@ -25,8 +25,15 @@ def build_prompt(experiment: "Experiment") -> str:
 
     # Keep the answer-format instructions and question text consistent.
     prompt = (
-        "Answer the following question in a few words. "
-        "Do not explain your answer.\n\n"
+        "Answer the following question using the shortest complete answer possible.\n"
+        "Return only the answer.\n"
+        "Do not respond in a complete sentence.\n"
+        "Do not restate the question or explain your answer.\n"
+        "Do not include unnecessary descriptive words, titles, or qualifiers.\n"
+        "Express numerical answers using digits rather than spelled-out numbers.\n"
+        "Include units only when necessary to convey the meaning of the answer.\n"
+        "Preserve any details necessary for the answer to remain accurate.\n"
+        'If you cannot determine the answer, respond with "UNKNOWN".\n\n'
         f"Question: {experiment.question.question}"
     )
 

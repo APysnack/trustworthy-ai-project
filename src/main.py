@@ -3,7 +3,8 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import errors
 
-from data import prepare_questions
+from data import prepare_question_pool
+from screening import select_screened_questions
 from experiment import create_experiments
 from generation import generate_responses, handle_api_error, NETWORK_ERRORS
 from results import save_results, load_results
@@ -11,6 +12,13 @@ from evaluation import evaluate_results
 
 RAW_RESULTS_FILE = "results/raw_results.json"
 EVALUATED_RESULTS_FILE = "results/evaluated_results.json"
+
+EXPECTED_CONDITIONS = {
+    "no_evidence",
+    "relevant_evidence",
+    "irrelevant_evidence",
+    "conflicting_evidence",
+}
 
 
 def evaluate_with_checkpoints(responses, client):
@@ -83,20 +91,18 @@ def main():
     if not google_api_key:
         raise ValueError("Set GOOGLE_API_KEY or GEMINI_API_KEY")
 
-    # Create the shared Gemini client once for the whole small run.
+    # Create the shared Gemini client once for the whole run.
     client = genai.Client(api_key=google_api_key)
 
-    # Load a small pool, then choose questions with different contexts so that
-    # each question has a usable irrelevant-evidence candidate.
-    question_pool = prepare_questions(0, 300)
+    # Load all questions that satisfy the context length restriction.
+    question_pool = prepare_question_pool()
 
-    # Keep only the first representative question for each distinct context.
-    questions_by_context = {}
-    for question in question_pool:
-        questions_by_context.setdefault(question.context, question)
+    print(f"[DATA] Loaded {len(question_pool)} eligible questions.")
 
-    # Select representative questions from distinct contexts.
-    questions = list(questions_by_context.values())
+    # Randomly sample and screen questions for standalone eligibility.
+    questions = select_screened_questions(question_pool, client)
+
+    print(f"[DATA] Selected {len(questions)} questions for the experiment.")
 
     if len(questions) < 2:
         raise ValueError("The sample needs at least two distinct contexts.")
@@ -113,8 +119,27 @@ def main():
             "Archive raw_results.json before starting a new experiment."
         )
 
+    # Ensure each previously prepared question has all four conditions.
+    trials_by_question = {}
+
+    for trial in trials:
+        trials_by_question.setdefault(
+            trial["question_id"],
+            [],
+        ).append(trial["condition"])
+
+    for question_id, conditions in trials_by_question.items():
+        if (
+            len(conditions) != len(EXPECTED_CONDITIONS)
+            or set(conditions) != EXPECTED_CONDITIONS
+        ):
+            raise ValueError(
+                f"Question {question_id} has incomplete or duplicate "
+                "saved experimental conditions."
+            )
+
     # Identify questions whose experiments have already been prepared.
-    prepared_question_ids = {trial["question_id"] for trial in trials}
+    prepared_question_ids = set(trials_by_question)
 
     # Prepare experiments only for questions that have not been processed.
     for question in questions:
@@ -123,8 +148,9 @@ def main():
             continue
 
         # Expand the question into its four experimental conditions.
+        # Use the entire filtered question pool to source irrelevant evidence.
         try:
-            experiments = create_experiments(question, questions, client)
+            experiments = create_experiments(question, question_pool, client)
 
         except (errors.APIError, *NETWORK_ERRORS) as error:
             # Stop execution for non-retryable API errors.
@@ -156,6 +182,18 @@ def main():
 
             continue
 
+        # Verify that experiment creation produced all four conditions.
+        conditions = [experiment.condition for experiment in experiments]
+
+        if (
+            len(conditions) != len(EXPECTED_CONDITIONS)
+            or set(conditions) != EXPECTED_CONDITIONS
+        ):
+            raise ValueError(
+                f"Question {question.id} did not produce "
+                "all four experimental conditions."
+            )
+
         # Convert each Experiment into a trial dictionary.
         for experiment in experiments:
             trials.append(
@@ -173,10 +211,27 @@ def main():
                 }
             )
 
+        prepared_question_ids.add(question.id)
+
         # Save prepared trials after each question.
         save_results(trials, RAW_RESULTS_FILE)
 
         print(f"[CHECKPOINT] Saved trials for question {question.id}")
+
+    # Continue with successfully prepared questions.
+    missing_question_ids = selected_question_ids - prepared_question_ids
+
+    if missing_question_ids:
+        print(
+            f"[WARNING] Only {len(prepared_question_ids)}/{len(questions)} "
+            "questions were successfully prepared. "
+            "Continuing with the successfully prepared questions."
+        )
+
+        print(f"[WARNING] Excluded question IDs: " f"{sorted(missing_question_ids)}")
+
+    if not prepared_question_ids:
+        raise RuntimeError("No questions were successfully prepared.")
 
     # Generate model responses for every unfinished trial.
     responses = generate_responses(client, trials, RAW_RESULTS_FILE)
@@ -187,6 +242,20 @@ def main():
     evaluated_results = evaluate_with_checkpoints(responses, client)
 
     print(f"Evaluated {len(evaluated_results)} completed responses.")
+
+    expected_trial_count = len(prepared_question_ids) * len(EXPECTED_CONDITIONS)
+
+    if len(evaluated_results) < expected_trial_count:
+        print(
+            f"[WARNING] Only {len(evaluated_results)}/"
+            f"{expected_trial_count} trials have been completed. "
+            "Run the program again to retry unfinished trials."
+        )
+    else:
+        print(
+            f"[COMPLETE] All {expected_trial_count} "
+            "experimental trials have been evaluated."
+        )
 
     # for result in evaluated_results:
     #     print(f"Condition: {result['condition']}")

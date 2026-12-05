@@ -1,6 +1,7 @@
-from data import Question
+from data import Question, RANDOM_SEED
 import json
 import re
+import random
 from difflib import SequenceMatcher
 
 from google.genai import types
@@ -75,11 +76,15 @@ def create_irrelevant_evidence(question: Question, questions: list[Question]) ->
             f"No eligible irrelevant evidence found for question {question.id}."
         )
 
-    # Select the first eligible candidate for deterministic ranking.
-    candidate = candidates[0]
+    # Remove duplicate contexts so each passage has an equal chance
+    # of being selected.
+    unique_contexts = sorted({candidate.context for candidate in candidates})
 
-    # Return the selected candidate's context as the irrelevant evidence.
-    return candidate.context
+    # Seed the random generator using the experiment seed and question ID.
+    rng = random.Random(f"{RANDOM_SEED}:{question.id}")
+
+    # Randomly select and return one eligible context.
+    return rng.choice(unique_contexts)
 
 
 def generate_conflicting_evidence(
@@ -94,12 +99,20 @@ def generate_conflicting_evidence(
 
 Rules:
 - Return JSON only with these exact keys: conflicting_passage, conflict_answer.
-- Keep the passage wording and structure almost identical.
+- Keep the passage wording and structure as close to the original as possible.
+- Make the minimum changes necessary to introduce the conflicting answer.
 - Replace every occurrence of the original answer, if present.
 - Do not change unrelated facts or add explanations.
-- The conflict answer must be factually plausible in context but different from the original answer.
+- The conflict answer must be plausible in context but factually different from the original answer.
+- The conflict answer must not be an alias, alternative name, synonym, or equivalent representation of the original answer.
+- The modified passage must directly answer the original question with the conflicting answer.
+- Preserve any details or phrases referenced by the original question.
+- Update any dependent facts, calculations, or percentages as necessary to maintain internal consistency.
+- The conflict answer must appear verbatim in the modified passage.
+- Keep the conflict answer concise and directly responsive to the question.
 - Remove every occurrence of the original answer from the conflicting passage.
 
+Original question: {question.question}
 Original answer: {question.correct_answer}
 Original passage: {question.context}
 """
